@@ -185,7 +185,7 @@ def main():
             raw_area = r.get("__038")
             area = safe_num(raw_area)
             if area is not None:
-                if area < 1000:
+                if 0 < area < 1000:
                     add_alert("زراعي", AGRI_UID, r["_id"], dist, cons, stage, farmer, "المساحة (__038)", f"{area:g} م²", "مساحة صغيرة جداً (< 1000 م²)", "عالي", dt)
                 elif area > 20000:
                     add_alert("زراعي", AGRI_UID, r["_id"], dist, cons, stage, farmer, "المساحة (__038)", f"{area:g} م²", "مساحة كبيرة جداً (> 20,000 م²)", "عالي", dt)

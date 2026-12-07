@@ -190,9 +190,10 @@ def main():
         elif raw_area and str(raw_area).strip():
             add_alert("زراعي", AGRI_UID, r["_id"], dist, cons, stage, farmer, "المساحة (__038)", str(raw_area), "قيمة غير رقمية في المساحة", "متوسط", dt)
 
-        age = safe_num(r.get("beneficiary_info/age"))
-        if age is not None and (age < 18 or age > 85):
-            add_alert("زراعي", AGRI_UID, r["_id"], dist, cons, stage, farmer, "العمر", f"{age:g}", "عمر خارج النطاق المنطقي (18–85)", "متوسط", dt)
+        if st_code == "/":
+            age = safe_num(r.get("beneficiary_info/age"))
+            if age is not None and (age < 18 or age >= 100):
+                add_alert("زراعي", AGRI_UID, r["_id"], dist, cons, stage, farmer, "العمر", f"{age:g}", "عمر غير منطقي (أقل من 18 أو 3 أرقام)", "متوسط", dt)
 
         pw = safe_num(r.get("_56465"))
         sw = safe_num(r.get("_65465"))
@@ -257,9 +258,10 @@ def main():
         if ra is not None and ra > 50000000:
             add_alert("حيواني", ANIMAL_UID, r["_id"], dist, cons, stage, farmer, "الإيراد بعد التدخل", f"{ra:g}", "مبلغ مبالغ فيه (> 50 مليون)", "عالي", dt)
 
-        age = safe_num(r.get("beneficiary_info/age"))
-        if age is not None and (age < 18 or age > 85):
-            add_alert("حيواني", ANIMAL_UID, r["_id"], dist, cons, stage, farmer, "العمر", f"{age:g}", "عمر خارج النطاق المنطقي (18–85)", "متوسط", dt)
+        if nz == "AUTOMA25TIC":
+            age = safe_num(r.get("beneficiary_info/age"))
+            if age is not None and (age < 18 or age >= 100):
+                add_alert("حيواني", ANIMAL_UID, r["_id"], dist, cons, stage, farmer, "العمر", f"{age:g}", "عمر غير منطقي (أقل من 18 أو 3 أرقام)", "متوسط", dt)
 
     yemen_tz = timezone(timedelta(hours=3))
     payload = {

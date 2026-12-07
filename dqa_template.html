@@ -29,9 +29,30 @@
     .badge { padding:2px 8px; border-radius:999px; font-size:.75rem; font-weight:700; display:inline-block; }
     .sev-high { background:var(--red-bg); color:var(--red); }
     .sev-med { background:var(--amber-bg); color:var(--amber); }
-    .btn { border:none; border-radius:8px; padding:8px 14px; font-family:inherit; font-weight:700; cursor:pointer; color:#fff; background:#0f766e; font-size:.85rem; }
+    .btn { border:none; border-radius:9px; padding:10px 14px; font-family:inherit; font-weight:700; cursor:pointer; color:#fff; background:#0f766e; font-size:.9rem; min-height:44px; }
     .btn.red { background:#b91c1c; }
+    .btn.copy { background:#1e293b; width:100%; margin-top:8px; }
     .btn-link { color:#0369a1; font-weight:700; text-decoration:none; }
+    .mobile-cards { display:none; flex-direction:column; gap:12px; }
+    .m-card { border:2px solid var(--border); border-radius:14px; padding:14px; background:#fff; }
+    .m-card.high { border-color:#fca5a5; }
+    .m-head { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap; }
+    .m-alert-box { background:#fef2f2; border:1px solid #fecaca; border-radius:10px; padding:10px; margin:8px 0; }
+    .m-meta { font-size:.92rem; color:#334155; margin:4px 0; }
+    @media (max-width:820px) {
+      body { font-size:16.5px; }
+      select, input { min-height:48px; font-size:1rem; padding:11px; }
+      label { font-size:.92rem; }
+      .desktop-table { display:none; }
+      .mobile-cards { display:flex; }
+      .kpis { grid-template-columns:repeat(2,1fr); }
+    }
+    @media print {
+      .no-print, .mobile-cards { display:none !important; }
+      .desktop-table { display:block !important; max-height:none !important; overflow:visible !important; }
+      header { background:#fff !important; color:#000 !important; border-bottom:2px solid #000; }
+      header p { color:#333 !important; }
+    }
   </style>
 </head>
 <body>
@@ -42,21 +63,21 @@
   <div class="container">
     <div class="kpis" id="kpis"></div>
     <div class="card">
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
-        <h3 style="margin:0;">قائمة الإنذارات المكتشفة</h3>
-        <div style="display:flex; gap:8px;">
+      <div class="no-print" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <h3 style="margin:0;">قائمة الإنذارات المكتشفة (تحديث تلقائي كل 15 دقيقة)</h3>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button class="btn" onclick="exportXlsx()">📊 تصدير Excel</button>
           <button class="btn red" onclick="window.print()">📄 طباعة / PDF</button>
         </div>
       </div>
-      <div class="filters">
-        <div><label>التدخل</label><select id="fForm" onchange="render()"><option value="all">الكل</option><option value="زراعي">زراعي</option><option value="حيواني">حيواني</option></select></div>
-        <div><label>المديرية</label><select id="fDist" onchange="render()"></select></div>
+      <div class="filters no-print">
+        <div><label>التدخل</label><select id="fForm" onchange="refreshFilters(); render()"><option value="all">الكل</option><option value="زراعي">زراعي</option><option value="حيواني">حيواني</option></select></div>
+        <div><label>المديرية</label><select id="fDist" onchange="refreshFilters(); render()"></select></div>
         <div><label>الاستشاري</label><select id="fCons" onchange="render()"></select></div>
         <div><label>الخطورة</label><select id="fSev" onchange="render()"><option value="all">الكل</option><option value="عالي">عالي</option><option value="متوسط">متوسط</option></select></div>
-        <div><label>بحث</label><input id="fQ" placeholder="اسم المستفيد / الحقل / السبب..." oninput="render()" /></div>
+        <div><label>بحث سريع</label><input id="fQ" placeholder="اكتب اسمك أو اسم المستفيد..." oninput="render()" /></div>
       </div>
-      <div class="table-wrap">
+      <div class="table-wrap desktop-table">
         <table>
           <thead>
             <tr>
@@ -67,15 +88,32 @@
           <tbody id="tbody"></tbody>
         </table>
       </div>
+      <div class="mobile-cards" id="mCards"></div>
     </div>
   </div>
   <script>
     const D = __DQA_JSON__;
-    document.getElementById('metaInfo').textContent = `آخر فحص (0 توكنز): ${D.generatedAt} | زراعي: ${D.totalAgri} استمارة • حيواني: ${D.totalAnimal} استمارة`;
+    document.getElementById('metaInfo').textContent = `تحديث تلقائي من KoboToolbox: ${D.generatedAt} | زراعي: ${D.totalAgri} • حيواني: ${D.totalAnimal}`;
     const dists = [...new Set(D.alerts.map(a => a.dist))].sort();
-    const cons = [...new Set(D.alerts.map(a => a.cons))].sort();
-    document.getElementById('fDist').innerHTML = `<option value="all">الكل (${dists.length})</option>` + dists.map(x => `<option value="${x}">${x}</option>`).join('');
-    document.getElementById('fCons').innerHTML = `<option value="all">الكل (${cons.length})</option>` + cons.map(x => `<option value="${x}">${x}</option>`).join('');
+    document.getElementById('fDist').innerHTML = `<option value="all">جميع المديريات (${dists.length})</option>` + dists.map(x => `<option value="${x}">${x}</option>`).join('');
+
+    function refreshFilters() {
+      const ff = document.getElementById('fForm').value;
+      const fd = document.getElementById('fDist').value;
+      const prev = document.getElementById('fCons').value;
+      const cons = [...new Set(D.alerts.filter(a => (ff === 'all' || a.form === ff) && (fd === 'all' || a.dist === fd)).map(a => a.cons))].sort();
+      const sel = document.getElementById('fCons');
+      sel.innerHTML = `<option value="all">جميع الاستشاريين (${cons.length})</option>` + cons.map(x => `<option value="${x}">${x}</option>`).join('');
+      if (cons.includes(prev)) sel.value = prev;
+    }
+    refreshFilters();
+
+    function copyAlert(idx) {
+      const a = filtered[idx];
+      if (!a) return;
+      const txt = `تنبيه جودة بيانات (${a.form} - ${a.stage})\nالاستشاري: ${a.cons}\nالمستفيد: ${a.farmer || '-'}\nالحقل: ${a.field}\nالقيمة المسجلة: ${a.val}\nالسبب: ${a.reason}\nرقم الاستمارة: ${a.id}`;
+      navigator.clipboard?.writeText(txt).then(() => alert('تم نسخ التنبيه لإرساله عبر الواتساب ✓'));
+    }
 
     let filtered = [];
     function render() {
@@ -118,6 +156,22 @@
           <td><a class="btn-link" target="_blank" href="https://kf.kobotoolbox.org/#/forms/${a.uid}/data/table">فتح (${a.id})</a></td>
         </tr>
       `).join('') || '<tr><td colspan="11">لا توجد أي قيم شاذة مطابقة 🎉</td></tr>';
+
+      document.getElementById('mCards').innerHTML = filtered.slice(0, 200).map((a, i) => `
+        <div class="m-card ${a.sev === 'عالي' ? 'high' : ''}">
+          <div class="m-head">
+            <span class="badge ${a.sev === 'عالي' ? 'sev-high' : 'sev-med'}">${a.sev} • ${a.form} • ${a.stage}</span>
+            <a class="btn-link" target="_blank" href="https://kf.kobotoolbox.org/#/forms/${a.uid}/data/table">فتح (${a.id})</a>
+          </div>
+          <div class="m-meta">👤 الاستشاري: <b>${a.cons}</b> (${a.dist})</div>
+          <div class="m-meta">🧑‍🌾 المستفيد: <b>${a.farmer || '-'}</b></div>
+          <div class="m-alert-box">
+            <div><b>${a.field}:</b> <span style="color:#b91c1c; font-weight:800;">${a.val}</span></div>
+            <div style="font-size:.9rem; color:#7f1d1d;">⚠️ ${a.reason}</div>
+          </div>
+          <button class="btn copy" onclick="copyAlert(${i})">📋 نسخ التنبيه لإرساله</button>
+        </div>
+      `).join('') || '<div class="m-card" style="text-align:center;">لا توجد أي قيم شاذة مطابقة 🎉</div>';
     }
 
     function exportXlsx() {

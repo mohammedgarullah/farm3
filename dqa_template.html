@@ -78,7 +78,7 @@
           <thead>
             <tr>
               <th>#</th><th>التدخل</th><th>المديرية</th><th class="right">الاستشاري</th><th>المرحلة</th><th class="right">المستفيد</th>
-              <th>الحقل</th><th>القيمة المسجلة</th><th class="right">سبب الإنذار</th><th>الخطورة</th><th>كوبو</th>
+              <th>الحقل</th><th>القيمة المسجلة</th><th class="right">سبب الإنذار</th><th>الخطورة</th><th>رقم الاستمارة</th>
             </tr>
           </thead>
           <tbody id="tbody"></tbody>
@@ -152,7 +152,7 @@
           <td><b>${a.val}</b></td>
           <td class="right">${a.reason}</td>
           <td><span class="badge ${a.sev === 'عالي' ? 'sev-high' : 'sev-med'}">${a.sev}</span></td>
-          <td><a class="btn-link" target="_blank" href="https://kf.kobotoolbox.org/#/forms/${a.uid}/data/table">فتح (${a.id})</a></td>
+          <td>${a.id}</td>
         </tr>
       `).join('') || '<tr><td colspan="11">لا توجد أي قيم شاذة مطابقة 🎉</td></tr>';
 
@@ -160,7 +160,7 @@
         <div class="m-card ${a.sev === 'عالي' ? 'high' : ''}">
           <div class="m-head">
             <span class="badge ${a.sev === 'عالي' ? 'sev-high' : 'sev-med'}">${a.sev} • ${a.form} • ${a.stage}</span>
-            <a class="btn-link" target="_blank" href="https://kf.kobotoolbox.org/#/forms/${a.uid}/data/table">فتح (${a.id})</a>
+            <span style="font-size:.85rem; color:#475569; font-weight:700;">رقم الاستمارة: ${a.id}</span>
           </div>
           <div class="m-meta">👤 الاستشاري: <b>${a.cons}</b> (${a.dist})</div>
           <div class="m-meta">🧑‍🌾 المستفيد: <b>${a.farmer || '-'}</b></div>

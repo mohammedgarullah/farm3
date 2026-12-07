@@ -65,10 +65,6 @@
     <div class="card">
       <div class="no-print" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
         <h3 style="margin:0;">قائمة الإنذارات المكتشفة (تحديث تلقائي كل 15 دقيقة)</h3>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button class="btn" onclick="exportXlsx()">📊 تصدير Excel</button>
-          <button class="btn red" onclick="window.print()">📄 طباعة / PDF</button>
-        </div>
       </div>
       <div class="filters no-print">
         <div><label>التدخل</label><select id="fForm" onchange="refreshFilters(); render()"><option value="all">الكل</option><option value="زراعي">زراعي</option><option value="حيواني">حيواني</option></select></div>
@@ -89,6 +85,9 @@
         </table>
       </div>
       <div class="mobile-cards" id="mCards"></div>
+    </div>
+    <div class="no-print" style="text-align:left; padding:4px 8px;">
+      <span onclick="exportXlsx()" title="تصدير Excel" style="cursor:pointer; opacity:0.18; font-size:13px; user-select:none;">📥</span>
     </div>
   </div>
   <script>

@@ -146,7 +146,7 @@ def main():
     agri_rows = fetch_all(AGRI_UID, [
         "_id", "_submission_time", "_validation_status",
         "consultant_info/governorate", "consultant_info/district", "consultant_info/consultant_name",
-        "__002", "beneficiary_info/farmer_name", "beneficiary_info/age", "__038", "_56465", "_65465",
+        "__002", "beneficiary_info/farmer_name", "beneficiary_info/age", "_56465", "__038", "__040", "__041",
         "group_ut3rl41/__033", "group_ut3rl41/__034", "group_ut3rl41/__035", "group_ut3rl41/__036"
     ])
     animal_rows = fetch_all(ANIMAL_UID, [
@@ -155,7 +155,7 @@ def main():
         "_7896", "beneficiary_info/farmer_name", "beneficiary_info/age",
         "tasmeen_group/sheep_count_buy", "tasmeen_group/avg_buy_price", "tasmeen_group/avg_sell_price", "tasmeen_group/dead_sheep_tasmeen",
         "tarbiya_group/sheep_count_start", "tarbiya_group/newborn_count", "tarbiya_group/milk_qty", "tarbiya_group/dead_sheep_tarbiya",
-        "management_info/revenue_before", "management_info/revenue_after"
+        "management_info/revenue_before", "management_info/revenue_after", "management_info/permanent_workers", "management_info/seasonal_workers"
     ])
 
     alerts = []
@@ -180,35 +180,37 @@ def main():
         farmer = re.sub(r"\s+", " ", str(r.get("beneficiary_info/farmer_name", ""))).strip()
         dt = str(r.get("_submission_time", ""))[:10]
 
-        raw_area = r.get("__038")
-        area = safe_num(raw_area)
-        if area is not None:
-            if area < 1000:
-                add_alert("زراعي", AGRI_UID, r["_id"], dist, cons, stage, farmer, "المساحة (__038)", f"{area:g} م²", "مساحة صغيرة جداً (< 1000 م²)", "عالي", dt)
-            elif area > 20000:
-                add_alert("زراعي", AGRI_UID, r["_id"], dist, cons, stage, farmer, "المساحة (__038)", f"{area:g} م²", "مساحة كبيرة جداً (> 20,000 م²)", "عالي", dt)
-        elif raw_area and str(raw_area).strip():
-            add_alert("زراعي", AGRI_UID, r["_id"], dist, cons, stage, farmer, "المساحة (__038)", str(raw_area), "قيمة غير رقمية في المساحة", "متوسط", dt)
+        planted = str(r.get("_56465", "")) == "AUTOMATIC54654"
+        if planted:
+            raw_area = r.get("__038")
+            area = safe_num(raw_area)
+            if area is not None:
+                if area < 1000:
+                    add_alert("زراعي", AGRI_UID, r["_id"], dist, cons, stage, farmer, "المساحة (__038)", f"{area:g} م²", "مساحة صغيرة جداً (< 1000 م²)", "عالي", dt)
+                elif area > 20000:
+                    add_alert("زراعي", AGRI_UID, r["_id"], dist, cons, stage, farmer, "المساحة (__038)", f"{area:g} م²", "مساحة كبيرة جداً (> 20,000 م²)", "عالي", dt)
+            elif raw_area and str(raw_area).strip():
+                add_alert("زراعي", AGRI_UID, r["_id"], dist, cons, stage, farmer, "المساحة (__038)", str(raw_area), "قيمة غير رقمية في المساحة", "متوسط", dt)
+
+            pw = safe_num(r.get("__040"))
+            sw = safe_num(r.get("__041"))
+            if pw is not None and pw > 20:
+                add_alert("زراعي", AGRI_UID, r["_id"], dist, cons, stage, farmer, "عمالة ثابتة (__040)", f"{pw:g}", "عدد عمالة ثابتة مرتفع جداً (> 20)", "متوسط", dt)
+            if sw is not None and sw > 30:
+                add_alert("زراعي", AGRI_UID, r["_id"], dist, cons, stage, farmer, "عمالة موسمية (__041)", f"{sw:g}", "عدد عمالة موسمية مرتفع جداً (> 30)", "متوسط", dt)
+
+            if st_code == "-":
+                q33 = safe_num(r.get("group_ut3rl41/__033"))
+                rev35 = safe_num(r.get("group_ut3rl41/__035"))
+                if q33 is not None and q33 > 50000:
+                    add_alert("زراعي", AGRI_UID, r["_id"], dist, cons, stage, farmer, "كمية الحصاد (__033)", f"{q33:g}", "كمية حصاد مبالغ فيها (> 50,000)", "عالي", dt)
+                if rev35 is not None and rev35 > 50000000:
+                    add_alert("زراعي", AGRI_UID, r["_id"], dist, cons, stage, farmer, "عائد الحصاد (__035)", f"{rev35:g}", "مبلغ عائد ضخم جداً (> 50 مليون)", "عالي", dt)
 
         if st_code == "/":
             age = safe_num(r.get("beneficiary_info/age"))
             if age is not None and (age < 18 or age >= 100):
                 add_alert("زراعي", AGRI_UID, r["_id"], dist, cons, stage, farmer, "العمر", f"{age:g}", "عمر غير منطقي (أقل من 18 أو 3 أرقام)", "متوسط", dt)
-
-        pw = safe_num(r.get("_56465"))
-        sw = safe_num(r.get("_65465"))
-        if pw is not None and pw > 20:
-            add_alert("زراعي", AGRI_UID, r["_id"], dist, cons, stage, farmer, "عمالة دائمة", f"{pw:g}", "عدد عمالة دائمة مرتفع جداً (> 20)", "متوسط", dt)
-        if sw is not None and sw > 30:
-            add_alert("زراعي", AGRI_UID, r["_id"], dist, cons, stage, farmer, "عمالة موسمية", f"{sw:g}", "عدد عمالة موسمية مرتفع جداً (> 30)", "متوسط", dt)
-
-        if st_code == "-":
-            q33 = safe_num(r.get("group_ut3rl41/__033"))
-            rev35 = safe_num(r.get("group_ut3rl41/__035"))
-            if q33 is not None and q33 > 50000:
-                add_alert("زراعي", AGRI_UID, r["_id"], dist, cons, stage, farmer, "كمية الإنتاج", f"{q33:g}", "كمية إنتاج مبالغ فيها (> 50,000)", "عالي", dt)
-            if rev35 is not None and rev35 > 50000000:
-                add_alert("زراعي", AGRI_UID, r["_id"], dist, cons, stage, farmer, "إيراد المحصول", f"{rev35:g}", "مبلغ إيراد ضخم جداً (> 50 مليون)", "عالي", dt)
 
     for r in animal_rows:
         vs = (r.get("_validation_status") or {}).get("uid", "")
@@ -242,9 +244,9 @@ def main():
 
         bp = safe_num(r.get("tasmeen_group/avg_buy_price"))
         sp = safe_num(r.get("tasmeen_group/avg_sell_price"))
-        if bp is not None and (bp < 20000 or bp > 500000):
+        if bp is not None and bp > 0 and (bp < 20000 or bp > 500000):
             add_alert("حيواني", ANIMAL_UID, r["_id"], dist, cons, stage, farmer, "متوسط سعر الشراء", f"{bp:g}", "سعر غير منطقي (خارج 20 ألف – 500 ألف)", "عالي", dt)
-        if sp is not None and (sp < 20000 or sp > 700000):
+        if sp is not None and sp > 0 and (sp < 20000 or sp > 700000):
             add_alert("حيواني", ANIMAL_UID, r["_id"], dist, cons, stage, farmer, "متوسط سعر البيع", f"{sp:g}", "سعر غير منطقي (خارج 20 ألف – 700 ألف)", "عالي", dt)
 
         milk = safe_num(r.get("tarbiya_group/milk_qty"))
@@ -257,6 +259,13 @@ def main():
             add_alert("حيواني", ANIMAL_UID, r["_id"], dist, cons, stage, farmer, "الإيراد قبل التدخل", f"{rb:g}", "مبلغ مبالغ فيه (> 50 مليون)", "عالي", dt)
         if ra is not None and ra > 50000000:
             add_alert("حيواني", ANIMAL_UID, r["_id"], dist, cons, stage, farmer, "الإيراد بعد التدخل", f"{ra:g}", "مبلغ مبالغ فيه (> 50 مليون)", "عالي", dt)
+
+        pw_a = safe_num(r.get("management_info/permanent_workers"))
+        sw_a = safe_num(r.get("management_info/seasonal_workers"))
+        if pw_a is not None and pw_a > 20:
+            add_alert("حيواني", ANIMAL_UID, r["_id"], dist, cons, stage, farmer, "عمالة ثابتة", f"{pw_a:g}", "عدد عمالة ثابتة مرتفع جداً (> 20)", "متوسط", dt)
+        if sw_a is not None and sw_a > 30:
+            add_alert("حيواني", ANIMAL_UID, r["_id"], dist, cons, stage, farmer, "عمالة موسمية", f"{sw_a:g}", "عدد عمالة موسمية مرتفع جداً (> 30)", "متوسط", dt)
 
         if nz == "AUTOMA25TIC":
             age = safe_num(r.get("beneficiary_info/age"))

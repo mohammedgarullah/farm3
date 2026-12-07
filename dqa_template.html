@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>لوحة إنذارات القيم الشاذة وجودة البيانات (DQA) — AVCDP</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root { --bg:#f8fafc; --card:#fff; --text:#0f172a; --muted:#64748b; --border:#e2e8f0; --red:#b91c1c; --red-bg:#fee2e2; --amber:#b45309; --amber-bg:#fef3c7; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:'Cairo',sans-serif; background:var(--bg); color:var(--text); }
+    header { background:linear-gradient(135deg,#7f1d1d,#991b1b); color:#fff; padding:18px 16px; text-align:center; }
+    header h1 { margin:0 0 4px; font-size:1.4rem; font-weight:800; }
+    header p { margin:0; font-size:.9rem; color:#fecaca; }
+    .container { max-width:1320px; margin:18px auto; padding:0 14px 40px; }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; margin-bottom:16px; }
+    .kpi { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:14px; text-align:center; }
+    .kpi b { display:block; font-size:1.6rem; color:var(--red); }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:16px; margin-bottom:16px; }
+    .filters { display:grid; grid-template-columns:repeat(auto-fit,minmax(175px,1fr)); gap:10px; margin-bottom:14px; }
+    label { display:block; font-size:.8rem; font-weight:700; color:var(--muted); margin-bottom:4px; }
+    select, input { width:100%; padding:9px 11px; border:1px solid #cbd5e1; border-radius:9px; font-family:inherit; font-size:.88rem; }
+    .table-wrap { overflow-x:auto; border:1px solid var(--border); border-radius:10px; max-height:600px; }
+    table { width:100%; border-collapse:collapse; font-size:.85rem; }
+    th, td { padding:9px 10px; border-bottom:1px solid var(--border); text-align:center; white-space:nowrap; }
+    th { background:#f1f5f9; font-weight:800; position:sticky; top:0; }
+    td.right, th.right { text-align:right; }
+    .badge { padding:2px 8px; border-radius:999px; font-size:.75rem; font-weight:700; display:inline-block; }
+    .sev-high { background:var(--red-bg); color:var(--red); }
+    .sev-med { background:var(--amber-bg); color:var(--amber); }
+    .btn { border:none; border-radius:8px; padding:8px 14px; font-family:inherit; font-weight:700; cursor:pointer; color:#fff; background:#0f766e; font-size:.85rem; }
+    .btn.red { background:#b91c1c; }
+    .btn-link { color:#0369a1; font-weight:700; text-decoration:none; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🚨 لوحة إنذارات القيم الشاذة وجودة البيانات (DQA) — مشروع AVCDP</h1>
+    <p id="metaInfo"></p>
+  </header>
+  <div class="container">
+    <div class="kpis" id="kpis"></div>
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <h3 style="margin:0;">قائمة الإنذارات المكتشفة</h3>
+        <div style="display:flex; gap:8px;">
+          <button class="btn" onclick="exportXlsx()">📊 تصدير Excel</button>
+          <button class="btn red" onclick="window.print()">📄 طباعة / PDF</button>
+        </div>
+      </div>
+      <div class="filters">
+        <div><label>التدخل</label><select id="fForm" onchange="render()"><option value="all">الكل</option><option value="زراعي">زراعي</option><option value="حيواني">حيواني</option></select></div>
+        <div><label>المديرية</label><select id="fDist" onchange="render()"></select></div>
+        <div><label>الاستشاري</label><select id="fCons" onchange="render()"></select></div>
+        <div><label>الخطورة</label><select id="fSev" onchange="render()"><option value="all">الكل</option><option value="عالي">عالي</option><option value="متوسط">متوسط</option></select></div>
+        <div><label>بحث</label><input id="fQ" placeholder="اسم المستفيد / الحقل / السبب..." oninput="render()" /></div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th><th>التدخل</th><th>المديرية</th><th class="right">الاستشاري</th><th>المرحلة</th><th class="right">المستفيد</th>
+              <th>الحقل</th><th>القيمة المسجلة</th><th class="right">سبب الإنذار</th><th>الخطورة</th><th>كوبو</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <script>
+    const D = __DQA_JSON__;
+    document.getElementById('metaInfo').textContent = `آخر فحص (0 توكنز): ${D.generatedAt} | زراعي: ${D.totalAgri} استمارة • حيواني: ${D.totalAnimal} استمارة`;
+    const dists = [...new Set(D.alerts.map(a => a.dist))].sort();
+    const cons = [...new Set(D.alerts.map(a => a.cons))].sort();
+    document.getElementById('fDist').innerHTML = `<option value="all">الكل (${dists.length})</option>` + dists.map(x => `<option value="${x}">${x}</option>`).join('');
+    document.getElementById('fCons').innerHTML = `<option value="all">الكل (${cons.length})</option>` + cons.map(x => `<option value="${x}">${x}</option>`).join('');
+
+    let filtered = [];
+    function render() {
+      const ff = document.getElementById('fForm').value;
+      const fd = document.getElementById('fDist').value;
+      const fc = document.getElementById('fCons').value;
+      const fs = document.getElementById('fSev').value;
+      const q = document.getElementById('fQ').value.trim().toLowerCase();
+      filtered = D.alerts.filter(a => {
+        if (ff !== 'all' && a.form !== ff) return false;
+        if (fd !== 'all' && a.dist !== fd) return false;
+        if (fc !== 'all' && a.cons !== fc) return false;
+        if (fs !== 'all' && a.sev !== fs) return false;
+        if (q && !(a.farmer.toLowerCase().includes(q) || a.field.toLowerCase().includes(q) || a.reason.toLowerCase().includes(q) || a.cons.toLowerCase().includes(q))) return false;
+        return true;
+      });
+
+      const highCnt = filtered.filter(x => x.sev === 'عالي').length;
+      const agriCnt = filtered.filter(x => x.form === 'زراعي').length;
+      const aniCnt  = filtered.filter(x => x.form === 'حيواني').length;
+      document.getElementById('kpis').innerHTML = `
+        <div class="kpi"><span>إجمالي الإنذارات</span><b>${filtered.length}</b></div>
+        <div class="kpi"><span>خطورة عالية</span><b>${highCnt}</b></div>
+        <div class="kpi"><span>تنبيهات الزراعي</span><b style="color:#0f766e;">${agriCnt}</b></div>
+        <div class="kpi"><span>تنبيهات الحيواني</span><b style="color:#b45309;">${aniCnt}</b></div>
+      `;
+
+      document.getElementById('tbody').innerHTML = filtered.slice(0, 1000).map((a, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td>${a.form}</td>
+          <td>${a.dist}</td>
+          <td class="right"><b>${a.cons}</b></td>
+          <td>${a.stage}</td>
+          <td class="right">${a.farmer || '-'}</td>
+          <td>${a.field}</td>
+          <td><b>${a.val}</b></td>
+          <td class="right">${a.reason}</td>
+          <td><span class="badge ${a.sev === 'عالي' ? 'sev-high' : 'sev-med'}">${a.sev}</span></td>
+          <td><a class="btn-link" target="_blank" href="https://kf.kobotoolbox.org/#/forms/${a.uid}/data/table">فتح (${a.id})</a></td>
+        </tr>
+      `).join('') || '<tr><td colspan="11">لا توجد أي قيم شاذة مطابقة 🎉</td></tr>';
+    }
+
+    function exportXlsx() {
+      const data = [['#','التدخل','رقم الاستمارة (_id)','المديرية','الاستشاري','المرحلة','المستفيد','الحقل','القيمة المسجلة','سبب الإنذار','الخطورة','القيمة المصححة']];
+      filtered.forEach((a, i) => data.push([i+1, a.form, a.id, a.dist, a.cons, a.stage, a.farmer, a.field, a.val, a.reason, a.sev, '']));
+      const ws = XLSX.utils.aoa_to_sheet(data);
+      const wb = XLSX.utils.book_new();
+      wb.Workbook = { Views: [{ RTL: true }] };
+      XLSX.utils.book_append_sheet(wb, ws, 'الإنذارات');
+      XLSX.writeFile(wb, 'تنبيهات_القيم_الشاذة_AVCDP.xlsx');
+    }
+    render();
+  </script>
+</body>
+</html>

@@ -209,8 +209,8 @@ def main():
 
         if st_code == "/":
             age = safe_num(r.get("beneficiary_info/age"))
-            if age is not None and (age < 18 or age >= 100):
-                add_alert("زراعي", AGRI_UID, r["_id"], dist, cons, stage, farmer, "العمر", f"{age:g}", "عمر غير منطقي (أقل من 18 أو 3 أرقام)", "متوسط", dt)
+            if age is not None and (age < 16 or age >= 100):
+                add_alert("زراعي", AGRI_UID, r["_id"], dist, cons, stage, farmer, "العمر", f"{age:g}", "عمر غير منطقي (أقل من 16 أو 3 أرقام)", "متوسط", dt)
 
     for r in animal_rows:
         vs = (r.get("_validation_status") or {}).get("uid", "")
@@ -269,8 +269,8 @@ def main():
 
         if nz == "AUTOMA25TIC":
             age = safe_num(r.get("beneficiary_info/age"))
-            if age is not None and (age < 18 or age >= 100):
-                add_alert("حيواني", ANIMAL_UID, r["_id"], dist, cons, stage, farmer, "العمر", f"{age:g}", "عمر غير منطقي (أقل من 18 أو 3 أرقام)", "متوسط", dt)
+            if age is not None and (age < 16 or age >= 100):
+                add_alert("حيواني", ANIMAL_UID, r["_id"], dist, cons, stage, farmer, "العمر", f"{age:g}", "عمر غير منطقي (أقل من 16 أو 3 أرقام)", "متوسط", dt)
 
     yemen_tz = timezone(timedelta(hours=3))
     payload = {

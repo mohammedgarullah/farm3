@@ -173,7 +173,10 @@ def main():
         if not farmer:
             add_alert(form_t, uid, rid, dist, cons, stage, "-", "اسم المستفيد", "(فارغ)", "اسم المستفيد غير مكتمل (أحادي/ثنائي أو يحتوي أرقاماً)", "عالي", dt)
             return
-        if re.search(r"[\d\u0660-\u0669]", farmer) or len(farmer.split()) < 3:
+        words = farmer.split()
+        has_digits = bool(re.search(r"[\d\u0660-\u0669]", farmer))
+        is_too_short = (len(words) == 1 and len(farmer) < 12) or (len(words) == 2 and len(farmer.replace(" ", "")) < 12)
+        if has_digits or is_too_short:
             add_alert(form_t, uid, rid, dist, cons, stage, farmer, "اسم المستفيد", farmer, "اسم المستفيد غير مكتمل (أحادي/ثنائي أو يحتوي أرقاماً)", "متوسط", dt)
 
     crop_rules = [

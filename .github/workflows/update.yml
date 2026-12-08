@@ -2,7 +2,7 @@ name: Auto Update DQA Alerts
 
 on:
   schedule:
-    - cron: '*/15 * * * *'
+    - cron: '*/5 * * * *'
   workflow_dispatch:
 
 permissions:

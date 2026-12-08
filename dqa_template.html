@@ -31,7 +31,9 @@
     .sev-med { background:var(--amber-bg); color:var(--amber); }
     .btn { border:none; border-radius:9px; padding:10px 14px; font-family:inherit; font-weight:700; cursor:pointer; color:#fff; background:#0f766e; font-size:.9rem; min-height:44px; }
     .btn.red { background:#b91c1c; }
-    .btn.copy { background:#1e293b; width:100%; margin-top:8px; }
+    .btn.copy { background:#15803d; width:100%; margin-top:8px; font-size:.98rem; }
+    .fix-input { width:100%; padding:10px 12px; border:2px solid #94a3b8; border-radius:9px; font-family:inherit; font-size:.95rem; margin-top:8px; background:#f8fafc; }
+    .fix-input:focus { border-color:#15803d; outline:none; background:#fff; }
     .btn-link { color:#0369a1; font-weight:700; text-decoration:none; }
     .mobile-cards { display:none; flex-direction:column; gap:12px; }
     .m-card { border:2px solid var(--border); border-radius:14px; padding:14px; background:#fff; }
@@ -78,7 +80,7 @@
           <thead>
             <tr>
               <th>#</th><th>التدخل</th><th>المديرية</th><th class="right">الاستشاري</th><th>المرحلة</th><th class="right">المستفيد</th>
-              <th>الحقل</th><th>القيمة المسجلة</th><th class="right">سبب الإنذار</th><th>الخطورة</th><th>رقم الاستمارة</th>
+              <th>الحقل</th><th>القيمة المسجلة</th><th class="right">سبب الإنذار</th><th>الخطورة</th><th>رقم الاستمارة</th><th class="no-print">إرسال التعديل</th>
             </tr>
           </thead>
           <tbody id="tbody"></tbody>
@@ -107,11 +109,26 @@
     }
     refreshFilters();
 
-    function copyAlert(idx) {
+    function sendCorrectionWa(idx, inputId) {
       const a = filtered[idx];
       if (!a) return;
-      const txt = `تنبيه جودة بيانات (${a.form} - ${a.stage})\nالاستشاري: ${a.cons}\nالمستفيد: ${a.farmer || '-'}\nالحقل: ${a.field}\nالقيمة المسجلة: ${a.val}\nالسبب: ${a.reason}\nرقم الاستمارة: ${a.id}`;
-      navigator.clipboard?.writeText(txt).then(() => alert('تم نسخ التنبيه لإرساله عبر الواتساب ✓'));
+      const newVal = (document.getElementById(inputId)?.value || '').trim();
+      if (!newVal) {
+        alert('الرجاء كتابة القيمة الصحيحة أولاً ثم الضغط على إرسال التعديل.');
+        document.getElementById(inputId)?.focus();
+        return;
+      }
+      const msg = [
+        'طلب تعديل استمارة AVCDP',
+        `رقم الاستمارة: ${a.id}`,
+        `التدخل: ${a.form} | المرحلة: ${a.stage}`,
+        `الاستشاري: ${a.cons} (${a.dist})`,
+        `المستفيد: ${a.farmer || '-'}`,
+        `الحقل: ${a.field}`,
+        `القيمة السابقة: ${a.val}`,
+        `القيمة الصحيحة: ${newVal}`
+      ].join('\n');
+      window.open(`https://wa.me/967773449588?text=${encodeURIComponent(msg)}`, '_blank');
     }
 
     let filtered = [];
@@ -153,8 +170,9 @@
           <td class="right">${a.reason}</td>
           <td><span class="badge ${a.sev === 'عالي' ? 'sev-high' : 'sev-med'}">${a.sev}</span></td>
           <td>${a.id}</td>
+          <td class="no-print"><div style="display:flex; gap:4px; align-items:center;"><input id="df_${i}" placeholder="القيمة الصحيحة..." style="min-width:120px; padding:5px 7px; font-size:.8rem;" /><button class="btn" style="padding:5px 9px; min-height:32px; font-size:.78rem; background:#15803d;" onclick="sendCorrectionWa(${i},'df_${i}')">📲 إرسال</button></div></td>
         </tr>
-      `).join('') || '<tr><td colspan="11">لا توجد أي قيم شاذة مطابقة 🎉</td></tr>';
+      `).join('') || '<tr><td colspan="12">لا توجد أي قيم شاذة مطابقة 🎉</td></tr>';
 
       document.getElementById('mCards').innerHTML = filtered.slice(0, 200).map((a, i) => `
         <div class="m-card ${a.sev === 'عالي' ? 'high' : ''}">
@@ -168,7 +186,8 @@
             <div><b>${a.field}:</b> <span style="color:#b91c1c; font-weight:800;">${a.val}</span></div>
             <div style="font-size:.9rem; color:#7f1d1d;">⚠️ ${a.reason}</div>
           </div>
-          <button class="btn copy" onclick="copyAlert(${i})">📋 نسخ التنبيه لإرساله</button>
+          <input class="fix-input" id="mf_${i}" placeholder="اكتب القيمة الصحيحة هنا..." />
+          <button class="btn copy" onclick="sendCorrectionWa(${i},'mf_${i}')">📲 إرسال التعديل عبر واتساب</button>
         </div>
       `).join('') || '<div class="m-card" style="text-align:center;">لا توجد أي قيم شاذة مطابقة 🎉</div>';
     }

@@ -41,6 +41,11 @@
     .m-head { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; flex-wrap:wrap; }
     .m-alert-box { background:#fef2f2; border:1px solid #fecaca; border-radius:10px; padding:10px; margin:8px 0; }
     .m-meta { font-size:.92rem; color:#334155; margin:4px 0; }
+    .vis-track { background:#f1f5f9; border-radius:999px; height:10px; width:100%; min-width:90px; overflow:hidden; }
+    .vis-fill { height:100%; border-radius:999px; background:linear-gradient(90deg,#d97706,#b91c1c); }
+    .cons-sum-row { cursor:pointer; }
+    .cons-sum-row:hover td { background:#fef2f2; }
+    .cons-sum-row.active td { background:#fee2e2; font-weight:800; }
     @media (max-width:820px) {
       body { font-size:16.5px; }
       select, input { min-height:48px; font-size:1rem; padding:11px; }
@@ -65,8 +70,21 @@
   <div class="container">
     <div class="kpis" id="kpis"></div>
     <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+        <h3 style="margin:0;">📊 جدول الاستشاريين الذين لديهم تنبيهات (<span id="consSumCount">0</span>)</h3>
+        <button class="btn" style="padding:6px 12px; min-height:34px; font-size:.82rem; background:#475569;" onclick="pickConsFromSummary('all')">عرض الكل</button>
+      </div>
+      <div class="table-wrap" style="max-height:260px;">
+        <table>
+          <thead><tr><th>#</th><th class="right">الاستشاري</th><th>المديرية</th><th>عالي</th><th>متوسط</th><th>المؤشر البصري</th><th>الإجمالي</th></tr></thead>
+          <tbody id="consSummaryTbody"></tbody>
+        </table>
+      </div>
+      <div style="font-size:.8rem; color:var(--muted); margin-top:6px;">* اضغط على صف أي استشاري لعرض تنبيهاته بالأسفل مباشرة.</div>
+    </div>
+    <div class="card">
       <div class="no-print" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
-        <h3 style="margin:0;">قائمة الإنذارات المكتشفة (تحديث تلقائي كل 15 دقيقة)</h3>
+        <h3 style="margin:0;">قائمة الإنذارات المكتشفة (تحديث تلقائي كل 5 دقائق)</h3>
       </div>
       <div class="filters no-print">
         <div><label>التدخل</label><select id="fForm" onchange="refreshFilters(); render()"><option value="all">الكل</option><option value="زراعي">زراعي</option><option value="حيواني">حيواني</option></select></div>
@@ -131,6 +149,11 @@
       window.open(`https://wa.me/967773449588?text=${encodeURIComponent(msg)}`, '_blank');
     }
 
+    function pickConsFromSummary(name) {
+      document.getElementById('fCons').value = name;
+      render();
+    }
+
     let filtered = [];
     function render() {
       const ff = document.getElementById('fForm').value;
@@ -138,11 +161,31 @@
       const fc = document.getElementById('fCons').value;
       const fs = document.getElementById('fSev').value;
       const q = document.getElementById('fQ').value.trim().toLowerCase();
-      filtered = D.alerts.filter(a => {
-        if (ff !== 'all' && a.form !== ff) return false;
-        if (fd !== 'all' && a.dist !== fd) return false;
+
+      const sumBase = D.alerts.filter(a => (ff === 'all' || a.form === ff) && (fd === 'all' || a.dist === fd) && (fs === 'all' || a.sev === fs));
+      const byC = new Map();
+      for (const a of sumBase) {
+        if (!byC.has(a.cons)) byC.set(a.cons, { cons: a.cons, dist: a.dist, high: 0, med: 0, tot: 0 });
+        const o = byC.get(a.cons);
+        o.tot++; if (a.sev === 'عالي') o.high++; else o.med++;
+      }
+      const sumList = [...byC.values()].sort((a, b) => b.tot - a.tot);
+      const maxTot = sumList.length ? sumList[0].tot : 1;
+      document.getElementById('consSumCount').textContent = sumList.length;
+      document.getElementById('consSummaryTbody').innerHTML = sumList.map((o, i) => `
+        <tr class="cons-sum-row ${fc === o.cons ? 'active' : ''}" onclick="pickConsFromSummary('${o.cons.replace(/'/g, "\\'")}')">
+          <td>${i + 1}</td>
+          <td class="right"><b>${o.cons}</b></td>
+          <td>${o.dist}</td>
+          <td><span class="badge sev-high">${o.high}</span></td>
+          <td><span class="badge sev-med">${o.med}</span></td>
+          <td><div class="vis-track"><div class="vis-fill" style="width:${Math.round((o.tot/maxTot)*100)}%"></div></div></td>
+          <td><b>${o.tot}</b></td>
+        </tr>
+      `).join('') || '<tr><td colspan="7">لا يوجد استشاريون لديهم تنبيهات حالياً 🎉</td></tr>';
+
+      filtered = sumBase.filter(a => {
         if (fc !== 'all' && a.cons !== fc) return false;
-        if (fs !== 'all' && a.sev !== fs) return false;
         if (q && !(a.farmer.toLowerCase().includes(q) || a.field.toLowerCase().includes(q) || a.reason.toLowerCase().includes(q) || a.cons.toLowerCase().includes(q))) return false;
         return true;
       });
